@@ -95,6 +95,12 @@ MultiChannelMemorySystem::MultiChannelMemorySystem(const string& deviceIniFilena
                                                  (*csvOut), dramsimLog, *configuration);
         channels.push_back(channel);
     }
+
+    // MemorySystem derives NUM_RANKS from megsOfMemory, after AddrMapping cached its bit
+    // widths above. Rebuild it in place (Configuration holds a reference) so the decoder
+    // uses the real rank width; otherwise, with >1 rank, every field above the rank bits
+    // is decoded shifted by one bit in all schemes but Scheme8.
+    *addrMapping = AddrMapping();
 }
 
 /* Initialize the ClockDomainCrosser to use the CPU speed
