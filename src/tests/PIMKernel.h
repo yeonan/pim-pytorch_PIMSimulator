@@ -13,6 +13,7 @@
 #ifndef __PIM_KERNEL_HPP__
 #define __PIM_KERNEL_HPP__
 
+#include <functional>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -91,6 +92,10 @@ class PIMKernel
     void changeBank(pimBankType bank_types, int& cidx, int& rank, int& bg, int& bank,
                     unsigned& startingRow, unsigned& startingCol, unsigned& row, unsigned& col);
     void preloadGemv(NumpyBurstType* operand, unsigned starting_row = 0, unsigned starting_col = 0);
+    // Calls fn(addr, d_idx) for every burst of a GEMV weight, in the order preloadGemv writes
+    // them: addr is where burst operand->bData[d_idx] goes in the PIM GEMV layout.
+    void forEachGemvBurst(NumpyBurstType* operand, unsigned starting_row, unsigned starting_col,
+                          const std::function<void(uint64_t addr, int d_idx)>& fn);
     void preloadNoReplacement(NumpyBurstType* operand, unsigned startingRow, unsigned startingCol);
     /*
     void preloadEltwise(NumpyBurstType* operand, pimBankType bank_types, unsigned startingRow,

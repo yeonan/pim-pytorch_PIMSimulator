@@ -282,6 +282,15 @@ void PIMKernel::changeBank(pimBankType pb_type, int& ch_idx, int& ra_idx, int& b
 
 void PIMKernel::preloadGemv(NumpyBurstType* operand, unsigned starting_row, unsigned starting_col)
 {
+    forEachGemvBurst(operand, starting_row, starting_col, [&](uint64_t addr, int d_idx) {
+        mem_->addTransaction(true, addr, &operand->bData[d_idx]);
+    });
+}
+
+void PIMKernel::forEachGemvBurst(NumpyBurstType* operand, unsigned starting_row,
+                                 unsigned starting_col,
+                                 const std::function<void(uint64_t addr, int d_idx)>& fn)
+{
     int input_tile_size = num_grfA_;
     int output_tile_size = num_grfB_ * num_total_pim_blocks_;
 
@@ -310,7 +319,7 @@ void PIMKernel::preloadGemv(NumpyBurstType* operand, unsigned starting_row, unsi
                         addr = pim_addr_mgr_->addrGenSafe(ch_idx, ra_idx, bg_idx, bank_idx + is_odd,
                                                           row, col);
                         int d_idx = (y + tiled_y + grfb_idx) * operand->bShape[1] + x + grfa_idx;
-                        mem_->addTransaction(true, addr, &operand->bData[d_idx]);
+                        fn(addr, d_idx);
                     }
                 }
                 is_odd ? changeBank(pimBankType::ODD_BANK, ch_idx, ra_idx, bg_idx, bank_idx,
