@@ -43,7 +43,7 @@ uint64_t PIMAddrManager::addrGen(unsigned chan, unsigned rank, unsigned bankgrou
         addr |= bank;
 
         addr <<= num_chan_bits_;
-        addr |= chan;
+        addr |= (chan + chan_offset_);
 
         addr <<= num_offset_bits_;
     }

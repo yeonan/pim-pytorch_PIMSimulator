@@ -29,10 +29,13 @@ using namespace DRAMSim;
 class PIMKernel
 {
   public:
-    PIMKernel(shared_ptr<MultiChannelMemorySystem> mem, int num_pim_chan, int num_pim_rank)
+    // chan_offset: this kernel uses physical channels [chan_offset, chan_offset + num_pim_chan)
+    PIMKernel(shared_ptr<MultiChannelMemorySystem> mem, int num_pim_chan, int num_pim_rank,
+              int chan_offset = 0)
         : mem_(mem),
           num_pim_chans_(num_pim_chan),
           num_pim_ranks_(num_pim_rank),
+          chan_offset_(chan_offset),
           mode_(PIMConfiguration::getPIMMode()),
           num_banks_(getConfigParam(UINT, "NUM_BANKS")),
           num_pim_blocks_(getConfigParam(UINT, "NUM_PIM_BLOCKS")),
@@ -53,11 +56,12 @@ class PIMKernel
         pim_ranks_.clear();
         for (int i = 0; i < num_pim_ranks_; i++) pim_ranks_.push_back(i);
 
-        pim_addr_mgr_ = make_shared<PIMAddrManager>(num_pim_chan, num_pim_rank);
+        pim_addr_mgr_ = make_shared<PIMAddrManager>(num_pim_chan, num_pim_rank, chan_offset);
     }
 
     int transaction_size_;
     int num_pim_chans_, num_pim_ranks_;
+    int chan_offset_;
     int num_grfA_, num_grfB_, num_grf_;
     shared_ptr<PIMAddrManager> pim_addr_mgr_;
 
@@ -104,6 +108,7 @@ class PIMKernel
     void readResult(BurstType* resultBst, pimBankType bank_types, int output_dim,
                     uint64_t baseAddr = 0, unsigned startingRow = 0, unsigned startingCol = 0);
     void readData(BurstType* bst_data, size_t bst_cnt, unsigned s_row = 0, unsigned s_col = 0);
+    uint64_t linearAddr(uint64_t burst_idx, unsigned starting_row, unsigned starting_col);
     void adderTree(BurstType* result, int output_dim, int numTile, int step, fp16* temp);
 
   private:

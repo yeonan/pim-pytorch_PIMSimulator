@@ -115,7 +115,7 @@ void PIMKernel::addTransactionAll(bool is_write, int bg_idx, int bank_idx, int r
 
 void PIMKernel::addBarrier()
 {
-    for (int& ch_idx : pim_chans_) mem_->addBarrier(ch_idx);
+    for (int& ch_idx : pim_chans_) mem_->addBarrier(ch_idx + chan_offset_);
 }
 
 void PIMKernel::changePIMMode(dramMode curMode, dramMode nextMode)
@@ -325,13 +325,31 @@ void PIMKernel::preloadGemv(NumpyBurstType* operand, unsigned starting_row, unsi
 void PIMKernel::preloadNoReplacement(NumpyBurstType* operand, unsigned starting_row,
                                      unsigned starting_col)
 {
-    uint64_t init_addr = pim_addr_mgr_->addrGenSafe(0, 0, 0, 0, starting_row, starting_col);
-
     for (int x = 0; x < operand->getTotalDim(); x++)
     {
-        uint64_t addr = init_addr + x * transaction_size_;
+        uint64_t addr = linearAddr(x, starting_row, starting_col);
         mem_->addTransaction(true, addr, &operand->bData[x]);
     }
+}
+
+/*
+ * Address of the burst_idx-th burst when data is laid out linearly over this kernel's PIM
+ * channels only (chan -> bank -> bankgroup -> col -> row, same order as Scheme8).
+ * When the kernel owns all channels with chan_offset 0, this equals
+ * addrGenSafe(0, 0, 0, 0, starting_row, starting_col) + burst_idx * transaction_size_.
+ */
+uint64_t PIMKernel::linearAddr(uint64_t burst_idx, unsigned starting_row, unsigned starting_col)
+{
+    unsigned banks_per_bg = num_banks_ / num_bank_groups_;
+    unsigned ch = burst_idx % num_pim_chans_;
+    uint64_t rest = burst_idx / num_pim_chans_;
+    unsigned bank = rest % banks_per_bg;
+    rest /= banks_per_bg;
+    unsigned bg = rest % num_bank_groups_;
+    rest /= num_bank_groups_;
+    unsigned row = starting_row;
+    unsigned col = starting_col + rest;
+    return pim_addr_mgr_->addrGenSafe(ch, 0, bg, bank, row, col);
 }
 /*
 void PIMKernel::preloadEltwise(NumpyBurstType* operand, pimBankType pb_type,
@@ -458,7 +476,7 @@ void PIMKernel::computeGemv(NumpyBurstType* data, int num_input_tiles, int num_o
                     batchIdx * num_grfA_ * num_input_tiles + inputTile * num_grfA_ + gidx;
                 mem_->addTransaction(true, addr, str, &data->bData[input_idx]);
             }
-            mem_->addBarrier(ch_idx);
+            mem_->addBarrier(ch_idx + chan_offset_);
         }
     }
 
@@ -588,11 +606,9 @@ void PIMKernel::computeRelu(int num_tile, int input0_row, int result_row)
 void PIMKernel::readData(BurstType* bst_data, size_t bst_cnt, unsigned starting_row,
                          unsigned starting_col)
 {
-    uint64_t init_addr = pim_addr_mgr_->addrGenSafe(0, 0, 0, 0, starting_row, starting_col);
-
-    for (uint64_t addr = init_addr, i = 0; i < bst_cnt; addr += transaction_size_, i++)
+    for (uint64_t i = 0; i < bst_cnt; i++)
     {
-        mem_->addTransaction(false, addr, &bst_data[i]);
+        mem_->addTransaction(false, linearAddr(i, starting_row, starting_col), &bst_data[i]);
     }
 }
 

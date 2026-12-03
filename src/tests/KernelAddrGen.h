@@ -35,6 +35,8 @@ class PIMAddrManager
     unsigned num_pim_chans_;
     unsigned num_pim_ranks_;
     unsigned num_cols_per_bl_;
+    // physical channel = logical PIM channel + chan_offset_
+    unsigned chan_offset_;
 
     uint64_t addrGen(unsigned chan, unsigned rank, unsigned bankgroup, unsigned bank, unsigned row,
                      unsigned col);
@@ -42,8 +44,8 @@ class PIMAddrManager
                          unsigned& row, unsigned& col);
     unsigned maskByBit(unsigned value, int startingBit, int endBit);
 
-    PIMAddrManager(int num_pim_chans, int num_pim_ranks)
-        : num_pim_chans_(num_pim_chans), num_pim_ranks_(num_pim_ranks)
+    PIMAddrManager(int num_pim_chans, int num_pim_ranks, int chan_offset = 0)
+        : num_pim_chans_(num_pim_chans), num_pim_ranks_(num_pim_ranks), chan_offset_(chan_offset)
     {
         num_chans_ = getConfigParam(UINT, "NUM_CHANS");
         num_ranks_ = getConfigParam(UINT, "NUM_RANKS");
