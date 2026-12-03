@@ -60,12 +60,11 @@ class PIMBenchTestCase
     {
         unsigned basic_stride =
             (getConfigParam(UINT, "JEDEC_DATA_BUS_BITS") * getConfigParam(UINT, "BL") / 8);
-        BurstType null_bst;
         uint64_t addr;
 
         for (addr = starting_addr; addr < starting_addr + data_size_in_bytes; addr += basic_stride)
         {
-            mem_->addTransaction(is_write, addr, &null_bst);
+            mem_->addTransaction(is_write, addr, &null_bst_);
         }
         return addr;
     }
@@ -111,6 +110,10 @@ class PIMBenchTestCase
     shared_ptr<PIMKernel> kernel_;
     shared_ptr<MultiChannelMemorySystem> mem_, pim_mem_;
     DataDim *dim_data_;
+    // Data sink for host traffic. Must outlive the queued transactions: the simulator writes
+    // through packet->data when the transaction executes (e.g., SB-mode READ of PIM_REG_RA
+    // copies GRF data into it), long after genMemTraffic() has returned.
+    BurstType null_bst_;
 };
 
 class GemvPIMBenchTest : public PIMBenchTestCase
